@@ -1,0 +1,22 @@
+package com.vitor.boost
+
+import android.content.pm.PackageManager
+import rikka.shizuku.Shizuku
+
+object Shell {
+    fun ready(): Boolean = try {
+        Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+    } catch (e: Throwable) { false }
+
+    fun run(cmd: String): String = try {
+        val m = Shizuku::class.java.getDeclaredMethod(
+            "newProcess", Array<String>::class.java, Array<String>::class.java, String::class.java)
+        m.isAccessible = true
+        val p = m.invoke(null, arrayOf("sh", "-c", "($cmd) 2>&1"), null, null) as Process
+        val out = p.inputStream.bufferedReader().readText()
+        p.waitFor()
+        out.trim()
+    } catch (e: Throwable) {
+        "Erro: " + (e.cause?.message ?: e.message)
+    }
+}
