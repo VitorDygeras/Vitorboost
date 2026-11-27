@@ -2,6 +2,9 @@ package com.vitor.boost
 
 import android.content.SharedPreferences
 import android.os.Bundle
+import android.util.Log
+import android.widget.ScrollView
+import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -29,10 +32,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Shizuku.addBinderReceivedListenerSticky(binderL)
-        Shizuku.addBinderDeadListener(deadL)
-        Shizuku.addRequestPermissionResultListener(permL)
         val prefs = getSharedPreferences("vb", 0)
+        Thread.setDefaultUncaughtExceptionHandler { _, e ->
+            prefs.edit().putString("crash", Log.getStackTraceString(e)).commit()
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+        val crash = prefs.getString("crash", null)
+        if (crash != null) {
+            prefs.edit().remove("crash").commit()
+            val tv = TextView(this).apply {
+                text = "ERRO (tire print e mande):\n\n" + crash
+                setTextIsSelectable(true); textSize = 11f; setPadding(24, 64, 24, 24)
+            }
+            setContentView(ScrollView(this).apply { addView(tv) })
+            return
+        }
+        try {
+            Shizuku.addBinderReceivedListenerSticky(binderL)
+            Shizuku.addBinderDeadListener(deadL)
+            Shizuku.addRequestPermissionResultListener(permL)
+        } catch (_: Throwable) {}
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
                 App(ready.value, prefs,
@@ -48,9 +67,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() { super.onResume(); refresh() }
 
     override fun onDestroy() {
-        Shizuku.removeBinderReceivedListener(binderL)
-        Shizuku.removeBinderDeadListener(deadL)
-        Shizuku.removeRequestPermissionResultListener(permL)
+        try {
+            Shizuku.removeBinderReceivedListener(binderL)
+            Shizuku.removeBinderDeadListener(deadL)
+            Shizuku.removeRequestPermissionResultListener(permL)
+        } catch (_: Throwable) {}
         super.onDestroy()
     }
 }
